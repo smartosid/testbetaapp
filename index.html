@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PrintQ — Smart Campus Printing</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c26;
+    --border: #2a2a3a;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --accent3: #43e97b;
+    --text: #f0f0f8;
+    --muted: #7a7a9a;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .phone {
+    width: 390px;
+    min-height: 720px;
+    background: var(--surface);
+    border-radius: 40px;
+    border: 1.5px solid var(--border);
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 40px 100px rgba(108,99,255,0.15), 0 0 0 1px rgba(255,255,255,0.03);
+    z-index: 1;
+  }
+
+  /* SCREENS */
+  .screen {
+    display: none;
+    flex-direction: column;
+    min-height: 720px;
+    position: relative;
+    overflow: hidden;
+  }
+  .screen.active { display: flex; }
+
+  /* STATUS BAR */
+  .statusbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 24px 0;
+    font-size: 12px; font-weight: 500; color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+
+  /* GLOW BG */
+  .glow-blob {
+    position: absolute; border-radius: 50%;
+    filter: blur(60px); pointer-events: none; opacity: 0.25;
+  }
+
+  /* ======== LOGIN SCREEN ======== */
+  #login {
+    background: linear-gradient(160deg, #0d0d18 0%, #0a0a0f 100%);
+    align-items: center; justify-content: center;
+    padding: 40px 32px;
+    gap: 0;
+  }
+  #login .glow-blob { width: 280px; height: 280px; background: var(--accent); top: -60px; right: -60px; opacity: 0.18; }
+  #login .glow-blob2 { width: 200px; height: 200px; background: var(--accent2); bottom: 80px; left: -40px; opacity: 0.12; }
+
+  .logo-mark {
+    width: 64px; height: 64px; background: var(--accent);
+    border-radius: 20px; display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800;
+    margin-bottom: 16px;
+    box-shadow: 0 0 40px rgba(108,99,255,0.4);
+    animation: logoFloat 3s ease-in-out infinite;
+  }
+  @keyframes logoFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+
+  .app-name {
+    font-family: 'Syne', sans-serif; font-size: 32px; font-weight: 800;
+    letter-spacing: -0.03em; margin-bottom: 4px;
+  }
+  .app-tagline { color: var(--muted); font-size: 14px; margin-bottom: 40px; }
+
+  .login-form { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+
+  .input-group { display: flex; flex-direction: column; gap: 6px; }
+  .input-group label { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+  .input-group input {
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px 16px;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px;
+    outline: none; transition: border-color 0.2s;
+  }
+  .input-group input:focus { border-color: var(--accent); }
+
+  .dummy-hint {
+    font-size: 12px; color: var(--muted); text-align: center;
+    background: rgba(108,99,255,0.08); border-radius: 8px; padding: 8px 12px;
+    border: 1px solid rgba(108,99,255,0.2);
+  }
+  .dummy-hint span { color: var(--accent); font-weight: 500; }
+
+  .btn-primary {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: var(--radius-sm); padding: 16px; font-size: 15px;
+    font-family: 'Syne', sans-serif; font-weight: 700; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 24px rgba(108,99,255,0.4);
+    letter-spacing: 0.02em;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(108,99,255,0.5); }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .login-footer { margin-top: 20px; font-size: 13px; color: var(--muted); text-align: center; }
+  .login-footer a { color: var(--accent); text-decoration: none; }
+
+  /* ======== HOME SCREEN ======== */
+  #home { padding: 0; }
+  #home .header {
+    padding: 16px 24px 20px;
+    background: linear-gradient(180deg, #13131a 0%, transparent 100%);
+  }
+  .user-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .user-info { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px;
+  }
+  .greeting { font-size: 13px; color: var(--muted); }
+  .username { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; }
+  .notif-btn {
+    width: 38px; height: 38px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px;
+  }
+
+  .hero-card {
+    margin: 0 20px 20px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    border: 1px solid rgba(108,99,255,0.3);
+    border-radius: 20px; padding: 24px;
+    position: relative; overflow: hidden;
+  }
+  .hero-card::after {
+    content: ''; position: absolute; top: -30px; right: -30px;
+    width: 120px; height: 120px; border-radius: 50%;
+    background: var(--accent); opacity: 0.12; filter: blur(30px);
+  }
+  .hero-card h2 { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+  .hero-card p { color: var(--muted); font-size: 13px; line-height: 1.5; margin-bottom: 18px; }
+  .btn-hero {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 10px; padding: 12px 20px; font-size: 14px;
+    font-family: 'Syne', sans-serif; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px;
+    transition: transform 0.15s;
+  }
+  .btn-hero:hover { transform: scale(1.02); }
+
+  .section-title {
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 0 24px 12px;
+  }
+  .quick-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    padding: 0 20px 24px;
+  }
+  .qa-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 16px; cursor: pointer;
+    transition: border-color 0.2s, transform 0.15s;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .qa-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .qa-icon { font-size: 22px; }
+  .qa-label { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; }
+  .qa-sub { font-size: 11px; color: var(--muted); }
+
+  .history-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 24px; border-bottom: 1px solid var(--border);
+  }
+  .history-icon {
+    width: 40px; height: 40px; border-radius: 12px;
+    background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 18px;
+  }
+  .history-meta { flex: 1; }
+  .history-name { font-size: 14px; font-weight: 500; }
+  .history-detail { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .status-pill {
+    font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px;
+    font-family: 'Syne', sans-serif;
+  }
+  .status-done { background: rgba(67,233,123,0.12); color: var(--accent3); }
+  .status-pending { background: rgba(255,101,132,0.12); color: var(--accent2); }
+
+  /* ======== QR SCAN SCREEN ======== */
+  #qrscan { align-items: center; padding: 24px; }
+  #qrscan h2 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; margin-bottom: 6px; text-align: center; }
+  #qrscan p { color: var(--muted); font-size: 14px; text-align: center; margin-bottom: 32px; line-height: 1.5; }
+
+  .qr-viewport {
+    width: 260px; height: 260px; border-radius: 24px;
+    background: #000; position: relative; overflow: hidden;
+    border: 2px solid var(--accent); margin-bottom: 32px;
+    box-shadow: 0 0 40px rgba(108,99,255,0.3);
+  }
+  .qr-corners::before, .qr-corners::after {
+    content: ''; position: absolute;
+    width: 28px; height: 28px; border-color: var(--accent); border-style: solid; border-width: 3px;
+  }
+  .qr-corners::before { top: 12px; left: 12px; border-right: none; border-bottom: none; border-radius: 4px 0 0 0; }
+  .qr-corners::after { bottom: 12px; right: 12px; border-left: none; border-top: none; border-radius: 0 0 4px 0; }
+  .qr-extra1 { position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border: 3px solid var(--accent); border-left: none; border-bottom: none; border-radius: 0 4px 0 0; }
+  .qr-extra2 { position: absolute; bottom: 12px; left: 12px; width: 28px; height: 28px; border: 3px solid var(--accent); border-right: none; border-top: none; border-radius: 0 0 0 4px; }
+  .scan-line {
+    position: absolute; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scanMove 2s ease-in-out infinite;
+  }
+  @keyframes scanMove { 0%{top:20px;opacity:1} 100%{top:240px;opacity:0.3} }
+
+  .qr-label { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 12px; }
+  .machine-id {
+    background: var(--surface2); border: 1px dashed var(--border);
+    border-radius: 10px; padding: 12px 20px; text-align: center;
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    color: var(--accent); letter-spacing: 0.1em; margin-bottom: 28px;
+  }
+
+  /* ======== UPLOAD SCREEN ======== */
+  #upload { padding: 24px; }
+  #upload h2 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+  #upload p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+
+  .upload-zone {
+    border: 2px dashed var(--border); border-radius: var(--radius);
+    padding: 36px 20px; text-align: center; cursor: pointer;
+    transition: border-color 0.2s, background 0.2s; margin-bottom: 20px;
+  }
+  .upload-zone:hover { border-color: var(--accent); background: rgba(108,99,255,0.04); }
+  .upload-zone.has-file { border-color: var(--accent3); background: rgba(67,233,123,0.05); }
+  .upload-icon { font-size: 36px; margin-bottom: 10px; }
+  .upload-zone h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .upload-zone p { font-size: 12px; color: var(--muted); margin: 0; }
+  .file-chip {
+    display: none; align-items: center; gap: 10px;
+    background: rgba(67,233,123,0.1); border: 1px solid rgba(67,233,123,0.3);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 20px;
+  }
+  .file-chip.show { display: flex; }
+  .file-chip-name { flex: 1; font-size: 13px; font-weight: 500; }
+  .file-chip-remove { cursor: pointer; color: var(--muted); font-size: 16px; }
+
+  /* ======== PRINT OPTIONS SCREEN ======== */
+  #options { padding: 24px; overflow-y: auto; }
+  #options h2 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+  #options > p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+
+  .opt-section { margin-bottom: 20px; }
+  .opt-label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; }
+
+  .toggle-group { display: flex; gap: 8px; }
+  .tog-btn {
+    flex: 1; padding: 12px 8px; border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border); background: transparent;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .tog-btn.active { border-color: var(--accent); background: rgba(108,99,255,0.12); color: var(--accent); font-weight: 600; }
+
+  .counter-row { display: flex; align-items: center; gap: 16px; }
+  .counter-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--border);
+    background: var(--surface2); color: var(--text); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-weight: 300;
+    transition: border-color 0.15s;
+  }
+  .counter-btn:hover { border-color: var(--accent); }
+  .counter-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; min-width: 32px; text-align: center; }
+
+  .price-summary {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 20px;
+  }
+  .price-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .price-row.total { color: var(--text); font-weight: 600; font-size: 15px; margin-bottom: 0; border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+  .price-val { font-family: 'Syne', sans-serif; }
+
+  /* ======== SCHEDULE SCREEN ======== */
+  #schedule { padding: 24px; }
+  #schedule h2 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+  #schedule > p { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+
+  .sched-cards { display: flex; flex-direction: column; gap: 14px; margin-bottom: 28px; }
+  .sched-card {
+    border: 2px solid var(--border); border-radius: var(--radius);
+    padding: 20px; cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .sched-card::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px; background: var(--muted); transition: background 0.2s;
+  }
+  .sched-card.selected { border-color: var(--accent); background: rgba(108,99,255,0.06); }
+  .sched-card.selected::before { background: var(--accent); }
+  .sched-card.priority.selected { border-color: var(--accent3); background: rgba(67,233,123,0.06); }
+  .sched-card.priority.selected::before { background: var(--accent3); }
+  .sched-card-title { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .sched-card-sub { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 20px; font-family: 'Syne', sans-serif; letter-spacing: 0.06em; }
+  .badge-green { background: rgba(67,233,123,0.15); color: var(--accent3); }
+  .badge-purple { background: rgba(108,99,255,0.15); color: var(--accent); }
+
+  .time-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+  .time-slot {
+    background: var(--surface2); border: 1.5px solid var(--border);
+    border-radius: 8px; padding: 10px 6px; text-align: center;
+    font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+  }
+  .time-slot:hover { border-color: var(--accent); }
+  .time-slot.selected { border-color: var(--accent); background: rgba(108,99,255,0.12); color: var(--accent); font-weight: 600; }
+  .time-slot.full { opacity: 0.35; cursor: not-allowed; }
+
+  /* ======== PAYMENT SCREEN ======== */
+  #payment { padding: 24px; }
+  #payment h2 { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; margin-bottom: 6px; }
+  #payment > p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+
+  .order-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; margin-bottom: 20px;
+  }
+  .order-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 10px; }
+  .order-row:last-child { margin-bottom: 0; }
+  .order-key { color: var(--muted); }
+  .order-val { font-weight: 500; font-family: 'Syne', sans-serif; font-size: 13px; }
+
+  .pay-methods { display: flex; gap: 10px; margin-bottom: 20px; }
+  .pay-method {
+    flex: 1; border: 2px solid var(--border); border-radius: var(--radius-sm);
+    padding: 14px 8px; text-align: center; cursor: pointer; transition: all 0.15s;
+  }
+  .pay-method.active { border-color: var(--accent); background: rgba(108,99,255,0.08); }
+  .pay-method-icon { font-size: 20px; margin-bottom: 6px; }
+  .pay-method-label { font-size: 11px; font-weight: 600; color: var(--muted); font-family: 'Syne', sans-serif; letter-spacing: 0.04em; }
+  .pay-method.active .pay-method-label { color: var(--accent); }
+
+  .total-big { text-align: center; margin-bottom: 24px; }
+  .total-big-label { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .total-big-val { font-family: 'Syne', sans-serif; font-size: 42px; font-weight: 800; letter-spacing: -0.03em; }
+  .total-big-val span { font-size: 20px; vertical-align: super; margin-right: 2px; opacity: 0.7; }
+
+  /* ======== SUCCESS SCREEN ======== */
+  #success { align-items: center; justify-content: center; padding: 32px 24px; text-align: center; }
+  .success-anim {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(67,233,123,0.1); border: 2px solid var(--accent3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 48px; margin-bottom: 28px;
+    animation: successPop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  @keyframes successPop {
+    0% { transform: scale(0); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .confetti-wrap { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+  .confetti-piece {
+    position: absolute; width: 8px; height: 8px; border-radius: 2px;
+    animation: confettiFall 2.5s ease-out forwards;
+  }
+  @keyframes confettiFall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(700px) rotate(720deg); opacity: 0; }
+  }
+
+  #success h2 { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; margin-bottom: 10px; }
+  #success p { color: var(--muted); font-size: 14px; line-height: 1.6; margin-bottom: 32px; max-width: 280px; }
+
+  .pin-display {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 28px; margin-bottom: 28px; width: 100%;
+  }
+  .pin-label { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .pin-value { font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 800; letter-spacing: 0.2em; color: var(--accent3); }
+
+  .pin-note { font-size: 12px; color: var(--muted); margin-bottom: 32px; }
+
+  /* NAV BACK */
+  .nav-back {
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+    color: var(--muted); font-size: 14px; font-weight: 500; margin-bottom: 20px;
+    width: fit-content;
+  }
+  .nav-back:hover { color: var(--text); }
+
+  /* BOTTOM NAV */
+  .bottom-nav {
+    display: flex; justify-content: space-around; align-items: center;
+    padding: 14px 0 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    margin-top: auto;
+  }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    cursor: pointer; font-size: 11px; color: var(--muted); font-weight: 500;
+    transition: color 0.15s;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-item-icon { font-size: 20px; }
+
+  /* UTIL */
+  .btn-outline {
+    background: transparent; border: 1.5px solid var(--border);
+    color: var(--text); border-radius: var(--radius-sm); padding: 14px; font-size: 15px;
+    font-family: 'Syne', sans-serif; font-weight: 600; cursor: pointer; transition: border-color 0.2s;
+    width: 100%;
+  }
+  .btn-outline:hover { border-color: var(--muted); }
+
+  .step-indicator {
+    display: flex; gap: 6px; justify-content: center; margin-bottom: 24px;
+  }
+  .step-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); transition: all 0.3s; }
+  .step-dot.active { background: var(--accent); width: 20px; border-radius: 3px; }
+  .step-dot.done { background: var(--accent3); }
+
+  /* DIVIDER */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+</style>
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- ===== SCREEN 1: LOGIN ===== -->
+  <div class="screen active" id="login">
+    <div class="glow-blob"></div>
+    <div class="glow-blob2 glow-blob"></div>
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 32px;gap:0">
+      <div class="logo-mark">P</div>
+      <div class="app-name">PrintQ</div>
+      <div class="app-tagline">Smart campus printing, zero queue</div>
+      <div class="login-form">
+        <div class="dummy-hint">Use <span>student@college.edu</span> / <span>1234</span> to login</div>
+        <div class="input-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" placeholder="student@college.edu" value="student@college.edu"/>
+        </div>
+        <div class="input-group">
+          <label>Password</label>
+          <input type="password" id="loginPass" placeholder="••••••••" value="1234"/>
+        </div>
+        <button class="btn-primary" onclick="doLogin()">Sign In →</button>
+        <div class="login-footer">Don't have an account? <a href="#">Register free</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 2: HOME ===== -->
+  <div class="screen" id="home">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div class="header">
+      <div class="user-row">
+        <div class="user-info">
+          <div class="avatar">RK</div>
+          <div>
+            <div class="greeting">Good morning,</div>
+            <div class="username">Rahul Kumar</div>
+          </div>
+        </div>
+        <div class="notif-btn">🔔</div>
+      </div>
+    </div>
+
+    <div class="hero-card">
+      <h2>Start a new print</h2>
+      <p>Upload, configure, pay — your prints ready when you arrive.</p>
+      <button class="btn-hero" onclick="goTo('qrscan')">📷 Scan Machine QR</button>
+    </div>
+
+    <div class="section-title">Quick actions</div>
+    <div class="quick-actions">
+      <div class="qa-card" onclick="goTo('qrscan')">
+        <div class="qa-icon">📄</div>
+        <div>
+          <div class="qa-label">New Print</div>
+          <div class="qa-sub">Upload & configure</div>
+        </div>
+      </div>
+      <div class="qa-card">
+        <div class="qa-icon">📅</div>
+        <div>
+          <div class="qa-label">Scheduled</div>
+          <div class="qa-sub">2 upcoming</div>
+        </div>
+      </div>
+      <div class="qa-card">
+        <div class="qa-icon">🗂️</div>
+        <div>
+          <div class="qa-label">My Files</div>
+          <div class="qa-sub">8 saved docs</div>
+        </div>
+      </div>
+      <div class="qa-card">
+        <div class="qa-icon">💰</div>
+        <div>
+          <div class="qa-label">Balance</div>
+          <div class="qa-sub">₹ 142 left</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Recent prints</div>
+    <div class="history-item">
+      <div class="history-icon">📘</div>
+      <div class="history-meta">
+        <div class="history-name">Chapter_5_Notes.pdf</div>
+        <div class="history-detail">B&W · 12 pages · Block B Kiosk</div>
+      </div>
+      <div class="status-pill status-done">Done</div>
+    </div>
+    <div class="history-item">
+      <div class="history-icon">📊</div>
+      <div class="history-meta">
+        <div class="history-name">Project_Report_Final.pdf</div>
+        <div class="history-detail">Colour · 24 pages · Library Kiosk</div>
+      </div>
+      <div class="status-pill status-pending">Queued</div>
+    </div>
+
+    <div class="bottom-nav">
+      <div class="nav-item active"><div class="nav-item-icon">🏠</div>Home</div>
+      <div class="nav-item"><div class="nav-item-icon">📄</div>Prints</div>
+      <div class="nav-item"><div class="nav-item-icon">📅</div>Schedule</div>
+      <div class="nav-item"><div class="nav-item-icon">👤</div>Profile</div>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 3: QR SCAN ===== -->
+  <div class="screen" id="qrscan">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div style="padding:16px 24px 0">
+      <div class="nav-back" onclick="goTo('home')">← Back</div>
+      <div class="step-indicator">
+        <div class="step-dot active"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+      </div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:0 24px 32px">
+      <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:8px;text-align:center">Scan machine QR</h2>
+      <p style="color:var(--muted);font-size:13px;text-align:center;margin-bottom:28px;line-height:1.6">Point your camera at the QR code<br/>on the PrintQ kiosk</p>
+
+      <div class="qr-viewport">
+        <div class="qr-corners"></div>
+        <div class="qr-extra1"></div>
+        <div class="qr-extra2"></div>
+        <div class="scan-line"></div>
+        <!-- Dummy QR pattern -->
+        <svg width="100%" height="100%" viewBox="0 0 100 100" opacity="0.25">
+          <rect x="10" y="10" width="30" height="30" fill="none" stroke="#fff" stroke-width="3"/>
+          <rect x="15" y="15" width="20" height="20" fill="#fff"/>
+          <rect x="60" y="10" width="30" height="30" fill="none" stroke="#fff" stroke-width="3"/>
+          <rect x="65" y="15" width="20" height="20" fill="#fff"/>
+          <rect x="10" y="60" width="30" height="30" fill="none" stroke="#fff" stroke-width="3"/>
+          <rect x="15" y="65" width="20" height="20" fill="#fff"/>
+          <rect x="42" y="10" width="6" height="6" fill="#fff"/>
+          <rect x="42" y="20" width="6" height="6" fill="#fff"/>
+          <rect x="10" y="42" width="6" height="6" fill="#fff"/>
+          <rect x="20" y="42" width="6" height="6" fill="#fff"/>
+          <rect x="60" y="60" width="6" height="6" fill="#fff"/>
+          <rect x="68" y="60" width="6" height="6" fill="#fff"/>
+          <rect x="76" y="60" width="6" height="6" fill="#fff"/>
+          <rect x="60" y="68" width="6" height="6" fill="#fff"/>
+          <rect x="76" y="68" width="6" height="6" fill="#fff"/>
+          <rect x="60" y="76" width="6" height="6" fill="#fff"/>
+          <rect x="68" y="76" width="6" height="6" fill="#fff"/>
+          <rect x="76" y="76" width="6" height="6" fill="#fff"/>
+        </svg>
+      </div>
+
+      <div class="qr-label">Machine detected</div>
+      <div class="machine-id">KIOSK — LIB-A-01</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:28px;text-align:center">📍 Main Library, Ground Floor</div>
+
+      <button class="btn-primary" style="width:100%" onclick="goTo('upload')">Confirm Machine →</button>
+      <button class="btn-outline" style="margin-top:12px" onclick="goTo('upload')">Enter Machine ID manually</button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 4: UPLOAD ===== -->
+  <div class="screen" id="upload">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div style="padding:16px 24px 0">
+      <div class="nav-back" onclick="goTo('qrscan')">← Back</div>
+      <div class="step-indicator">
+        <div class="step-dot done"></div>
+        <div class="step-dot active"></div>
+        <div class="step-dot"></div>
+        <div class="step-dot"></div>
+      </div>
+    </div>
+    <div style="flex:1;padding:0 24px 32px">
+      <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:6px">Upload your file</h2>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:24px">PDF, Word, or image — max 50MB</p>
+
+      <div class="upload-zone" id="uploadZone" onclick="fakeUpload()">
+        <div class="upload-icon">☁️</div>
+        <h3>Tap to upload</h3>
+        <p>PDF · DOCX · JPG · PNG</p>
+      </div>
+
+      <div class="file-chip" id="fileChip">
+        <span style="font-size:20px">📄</span>
+        <div class="file-chip-name" id="chipName">Document.pdf</div>
+        <span class="file-chip-remove" onclick="removeFile()">✕</span>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-bottom:12px">
+        <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer" onclick="setQuickFile('Lecture_Notes_Ch7.pdf')">
+          <div style="font-size:16px;margin-bottom:4px">📘</div>
+          <div style="font-size:12px;font-weight:500">Lecture_Notes_Ch7.pdf</div>
+          <div style="font-size:11px;color:var(--muted)">18 pages</div>
+        </div>
+        <div style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer" onclick="setQuickFile('Assignment_2.docx')">
+          <div style="font-size:16px;margin-bottom:4px">📝</div>
+          <div style="font-size:12px;font-weight:500">Assignment_2.docx</div>
+          <div style="font-size:11px;color:var(--muted)">8 pages</div>
+        </div>
+      </div>
+
+      <div style="margin-top:auto;padding-top:12px">
+        <button class="btn-primary" style="width:100%" id="nextUpload" onclick="goTo('options')" disabled style="opacity:0.4">Next: Print Settings →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 5: PRINT OPTIONS ===== -->
+  <div class="screen" id="options">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div style="padding:16px 24px 0">
+      <div class="nav-back" onclick="goTo('upload')">← Back</div>
+      <div class="step-indicator">
+        <div class="step-dot done"></div>
+        <div class="step-dot done"></div>
+        <div class="step-dot active"></div>
+        <div class="step-dot"></div>
+      </div>
+    </div>
+    <div style="padding:0 24px;overflow-y:auto;flex:1">
+      <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:4px">Print settings</h2>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:20px" id="optFileName">Document.pdf</p>
+
+      <div class="opt-section">
+        <div class="opt-label">Colour mode</div>
+        <div class="toggle-group">
+          <button class="tog-btn active" id="togBW" onclick="toggleOpt('colour','bw')">⬛ Black & White</button>
+          <button class="tog-btn" id="togColor" onclick="toggleOpt('colour','color')">🎨 Colour</button>
+        </div>
+      </div>
+
+      <div class="opt-section">
+        <div class="opt-label">Sides</div>
+        <div class="toggle-group">
+          <button class="tog-btn active" id="togSingle" onclick="toggleOpt('sides','single')">Single sided</button>
+          <button class="tog-btn" id="togDouble" onclick="toggleOpt('sides','double')">Double sided</button>
+        </div>
+      </div>
+
+      <div class="opt-section">
+        <div class="opt-label">Paper size</div>
+        <div class="toggle-group">
+          <button class="tog-btn active" id="togA4" onclick="toggleOpt('paper','a4')">A4</button>
+          <button class="tog-btn" id="togA3" onclick="toggleOpt('paper','a3')">A3</button>
+          <button class="tog-btn" id="togLetter" onclick="toggleOpt('paper','letter')">Letter</button>
+        </div>
+      </div>
+
+      <div class="opt-section">
+        <div class="opt-label">Number of copies</div>
+        <div class="counter-row">
+          <button class="counter-btn" onclick="changeCount(-1)">−</button>
+          <div class="counter-val" id="copyCount">1</div>
+          <button class="counter-btn" onclick="changeCount(1)">+</button>
+          <div style="font-size:13px;color:var(--muted);margin-left:8px">copies</div>
+        </div>
+      </div>
+
+      <div class="opt-section">
+        <div class="opt-label">Orientation</div>
+        <div class="toggle-group">
+          <button class="tog-btn active" id="togPort" onclick="toggleOpt('orient','port')">📄 Portrait</button>
+          <button class="tog-btn" id="togLand" onclick="toggleOpt('orient','land')">📄 Landscape</button>
+        </div>
+      </div>
+
+      <div class="price-summary" id="priceSummary">
+        <div class="price-row"><span>Pages</span><span class="price-val" id="pPages">18 pages</span></div>
+        <div class="price-row"><span>Mode</span><span class="price-val" id="pMode">B&W</span></div>
+        <div class="price-row"><span>Copies</span><span class="price-val" id="pCopies">× 1</span></div>
+        <div class="price-row total"><span>Estimated total</span><span class="price-val" id="pTotal">₹ 9</span></div>
+      </div>
+
+      <button class="btn-primary" style="width:100%;margin-bottom:24px" onclick="goTo('schedule')">Next: Choose Schedule →</button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 6: SCHEDULE ===== -->
+  <div class="screen" id="schedule">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div style="padding:16px 24px 0">
+      <div class="nav-back" onclick="goTo('options')">← Back</div>
+      <div class="step-indicator">
+        <div class="step-dot done"></div>
+        <div class="step-dot done"></div>
+        <div class="step-dot done"></div>
+        <div class="step-dot active"></div>
+      </div>
+    </div>
+    <div style="padding:0 24px;overflow-y:auto;flex:1">
+      <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:6px">When to print?</h2>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:24px">Choose when your job should run</p>
+
+      <div class="sched-cards">
+        <div class="sched-card priority selected" id="schedNow" onclick="selectSched('now')">
+          <div class="sched-card-title">
+            Print now
+            <span class="badge badge-green">PRIORITY</span>
+          </div>
+          <div class="sched-card-sub">You're standing in front of the machine. Your job runs immediately — highest priority in queue.</div>
+        </div>
+
+        <div class="sched-card" id="schedLater" onclick="selectSched('later')">
+          <div class="sched-card-title">
+            Schedule for later
+            <span class="badge badge-purple">TIMED</span>
+          </div>
+          <div class="sched-card-sub">Pick a time slot. Your print will be ready and waiting in the locker at your chosen time.</div>
+
+          <div id="timeSlotSection" style="margin-top:16px;display:none">
+            <div style="font-size:11px;color:var(--muted);font-weight:600;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px">Today's available slots</div>
+            <div class="time-slots">
+              <div class="time-slot full">10:00 AM<br/><span style="font-size:10px">Full</span></div>
+              <div class="time-slot" onclick="selectSlot(this)">10:30 AM</div>
+              <div class="time-slot" onclick="selectSlot(this)">11:00 AM</div>
+              <div class="time-slot full">11:30 AM<br/><span style="font-size:10px">Full</span></div>
+              <div class="time-slot" onclick="selectSlot(this)">12:00 PM</div>
+              <div class="time-slot" onclick="selectSlot(this)">12:30 PM</div>
+              <div class="time-slot" onclick="selectSlot(this)">2:00 PM</div>
+              <div class="time-slot" onclick="selectSlot(this)">3:00 PM</div>
+              <div class="time-slot" onclick="selectSlot(this)">4:30 PM</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-primary" style="width:100%;margin-bottom:24px" onclick="goTo('payment')">Next: Payment →</button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 7: PAYMENT ===== -->
+  <div class="screen" id="payment">
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div style="padding:16px 24px 0">
+      <div class="nav-back" onclick="goTo('schedule')">← Back</div>
+    </div>
+    <div style="padding:0 24px;flex:1;overflow-y:auto">
+      <h2 style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;margin-bottom:6px">Confirm & pay</h2>
+      <p style="color:var(--muted);font-size:13px;margin-bottom:20px">Review your order before paying</p>
+
+      <div class="order-card">
+        <div class="order-row"><span class="order-key">File</span><span class="order-val" id="payFile">Lecture_Notes.pdf</span></div>
+        <div class="order-row"><span class="order-key">Mode</span><span class="order-val" id="payMode">B&W · Single sided</span></div>
+        <div class="order-row"><span class="order-key">Paper</span><span class="order-val">A4 · 18 pages</span></div>
+        <div class="order-row"><span class="order-key">Copies</span><span class="order-val" id="payCopies">× 1</span></div>
+        <div class="order-row"><span class="order-key">Machine</span><span class="order-val">LIB-A-01 · Library</span></div>
+        <div class="order-row"><span class="order-key">Schedule</span><span class="order-val" id="paySchedule">Now (Priority)</span></div>
+      </div>
+
+      <div class="total-big">
+        <div class="total-big-label">Total amount</div>
+        <div class="total-big-val" id="payTotal"><span>₹</span>9</div>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);font-weight:600;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:10px">Pay with</div>
+      <div class="pay-methods">
+        <div class="pay-method active" onclick="selectPay(this)">
+          <div class="pay-method-icon">📱</div>
+          <div class="pay-method-label">UPI</div>
+        </div>
+        <div class="pay-method" onclick="selectPay(this)">
+          <div class="pay-method-icon">💳</div>
+          <div class="pay-method-label">Card</div>
+        </div>
+        <div class="pay-method" onclick="selectPay(this)">
+          <div class="pay-method-icon">💰</div>
+          <div class="pay-method-label">Wallet</div>
+        </div>
+        <div class="pay-method" onclick="selectPay(this)">
+          <div class="pay-method-icon">🏦</div>
+          <div class="pay-method-label">Net banking</div>
+        </div>
+      </div>
+
+      <button class="btn-primary" style="width:100%;margin-bottom:24px;background:linear-gradient(135deg,#6c63ff,#ff6584)" onclick="doPay()">
+        Pay ₹<span id="btnPayAmt">9</span> →
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 8: SUCCESS ===== -->
+  <div class="screen" id="success">
+    <div class="confetti-wrap" id="confettiWrap"></div>
+    <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;text-align:center">
+      <div class="success-anim">✓</div>
+      <h2 style="font-family:'Syne',sans-serif;font-size:28px;font-weight:800;margin-bottom:10px">Print confirmed!</h2>
+      <p style="color:var(--muted);font-size:14px;line-height:1.6;margin-bottom:28px;max-width:280px" id="successMsg">Your job is queued at LIB-A-01. Walk up and collect your prints.</p>
+
+      <div class="pin-display">
+        <div class="pin-label">Your locker PIN</div>
+        <div class="pin-value" id="pinVal">8 4 2 6</div>
+      </div>
+      <div class="pin-note" style="font-size:12px;color:var(--muted);margin-bottom:32px">Enter this PIN at the kiosk locker to collect uncollected prints</div>
+
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;width:100%;margin-bottom:24px">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase">Order summary</div>
+        <div style="font-size:13px;display:flex;justify-content:space-between;margin-bottom:6px"><span style="color:var(--muted)">Amount paid</span><span style="font-weight:600;color:var(--accent3)" id="successAmt">₹ 9</span></div>
+        <div style="font-size:13px;display:flex;justify-content:space-between"><span style="color:var(--muted)">Order ID</span><span style="font-weight:600;font-family:'Syne',sans-serif">#PQ-28471</span></div>
+      </div>
+
+      <button class="btn-primary" style="width:100%" onclick="goTo('home')">Back to home</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // State
+  let state = {
+    colour: 'bw', sides: 'single', paper: 'a4', copies: 1,
+    orient: 'port', sched: 'now', file: 'Lecture_Notes_Ch7.pdf',
+    pages: 18, selectedSlot: null
+  };
+
+  function goTo(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    if (id === 'success') spawnConfetti();
+    updatePaymentScreen();
+    updateOptionsScreen();
+  }
+
+  function doLogin() {
+    const e = document.getElementById('loginEmail').value;
+    const p = document.getElementById('loginPass').value;
+    if (e === 'student@college.edu' && p === '1234') {
+      goTo('home');
+    } else {
+      alert('Use student@college.edu / 1234');
+    }
+  }
+
+  function fakeUpload() {
+    state.file = 'Document_Upload.pdf';
+    document.getElementById('chipName').textContent = state.file;
+    document.getElementById('fileChip').classList.add('show');
+    document.getElementById('uploadZone').classList.add('has-file');
+    document.getElementById('uploadZone').querySelector('h3').textContent = 'File ready';
+    const btn = document.getElementById('nextUpload');
+    btn.removeAttribute('disabled');
+    btn.style.opacity = '1';
+    document.getElementById('optFileName').textContent = state.file;
+  }
+
+  function setQuickFile(name) {
+    state.file = name;
+    state.pages = name.includes('Lecture') ? 18 : 8;
+    document.getElementById('chipName').textContent = name;
+    document.getElementById('fileChip').classList.add('show');
+    document.getElementById('uploadZone').classList.add('has-file');
+    document.getElementById('uploadZone').querySelector('h3').textContent = 'File ready';
+    const btn = document.getElementById('nextUpload');
+    btn.removeAttribute('disabled');
+    btn.style.opacity = '1';
+    document.getElementById('optFileName').textContent = name;
+    updateOptionsScreen();
+  }
+
+  function removeFile() {
+    document.getElementById('fileChip').classList.remove('show');
+    document.getElementById('uploadZone').classList.remove('has-file');
+    document.getElementById('uploadZone').querySelector('h3').textContent = 'Tap to upload';
+    const btn = document.getElementById('nextUpload');
+    btn.setAttribute('disabled', true);
+    btn.style.opacity = '0.4';
+  }
+
+  function toggleOpt(group, val) {
+    state[group] = val;
+    const map = {
+      colour: { bw: 'togBW', color: 'togColor' },
+      sides: { single: 'togSingle', double: 'togDouble' },
+      paper: { a4: 'togA4', a3: 'togA3', letter: 'togLetter' },
+      orient: { port: 'togPort', land: 'togLand' }
+    };
+    Object.values(map[group]).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('active');
+    });
+    const targetId = map[group][val];
+    if (targetId && document.getElementById(targetId)) {
+      document.getElementById(targetId).classList.add('active');
+    }
+    updateOptionsScreen();
+  }
+
+  function changeCount(d) {
+    state.copies = Math.max(1, Math.min(20, state.copies + d));
+    document.getElementById('copyCount').textContent = state.copies;
+    updateOptionsScreen();
+  }
+
+  function updateOptionsScreen() {
+    const pricePerPage = state.colour === 'bw' ? 0.5 : 3;
+    const sides = state.sides === 'double' ? 0.8 : 1;
+    const total = Math.ceil(state.pages * pricePerPage * sides * state.copies);
+    document.getElementById('pPages').textContent = state.pages + ' pages';
+    document.getElementById('pMode').textContent = state.colour === 'bw' ? 'B&W' : 'Colour';
+    document.getElementById('pCopies').textContent = '× ' + state.copies;
+    document.getElementById('pTotal').textContent = '₹ ' + total;
+  }
+
+  function selectSched(s) {
+    state.sched = s;
+    document.getElementById('schedNow').classList.toggle('selected', s === 'now');
+    document.getElementById('schedLater').classList.toggle('selected', s === 'later');
+    document.getElementById('timeSlotSection').style.display = s === 'later' ? 'block' : 'none';
+  }
+
+  function selectSlot(el) {
+    if (el.classList.contains('full')) return;
+    document.querySelectorAll('.time-slot:not(.full)').forEach(t => t.classList.remove('selected'));
+    el.classList.add('selected');
+    state.selectedSlot = el.textContent.trim();
+  }
+
+  function selectPay(el) {
+    document.querySelectorAll('.pay-method').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function updatePaymentScreen() {
+    const pricePerPage = state.colour === 'bw' ? 0.5 : 3;
+    const sides = state.sides === 'double' ? 0.8 : 1;
+    const total = Math.ceil(state.pages * pricePerPage * sides * state.copies);
+    const totalEl = document.getElementById('payTotal');
+    if (totalEl) totalEl.innerHTML = '<span>₹</span>' + total;
+    const btnAmt = document.getElementById('btnPayAmt');
+    if (btnAmt) btnAmt.textContent = total;
+    const fileEl = document.getElementById('payFile');
+    if (fileEl) fileEl.textContent = state.file;
+    const modeEl = document.getElementById('payMode');
+    if (modeEl) modeEl.textContent = (state.colour === 'bw' ? 'B&W' : 'Colour') + ' · ' + (state.sides === 'single' ? 'Single' : 'Double') + ' sided';
+    const copEl = document.getElementById('payCopies');
+    if (copEl) copEl.textContent = '× ' + state.copies;
+    const schedEl = document.getElementById('paySchedule');
+    if (schedEl) schedEl.textContent = state.sched === 'now' ? 'Now (Priority)' : (state.selectedSlot || 'Scheduled');
+    // success
+    const pricePerPage2 = state.colour === 'bw' ? 0.5 : 3;
+    const total2 = Math.ceil(state.pages * pricePerPage2 * sides * state.copies);
+    const amtEl = document.getElementById('successAmt');
+    if (amtEl) amtEl.textContent = '₹ ' + total2;
+  }
+
+  function doPay() {
+    const btn = document.querySelector('#payment .btn-primary:last-child');
+    btn.textContent = 'Processing...';
+    btn.style.opacity = '0.7';
+    setTimeout(() => {
+      btn.textContent = '✓ Payment done!';
+      setTimeout(() => goTo('success'), 600);
+    }, 1500);
+  }
+
+  function spawnConfetti() {
+    const wrap = document.getElementById('confettiWrap');
+    wrap.innerHTML = '';
+    const colors = ['#6c63ff','#ff6584','#43e97b','#f7c59f','#45aaf2','#fd9644'];
+    for (let i = 0; i < 48; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti-piece';
+      c.style.cssText = `
+        left: ${Math.random() * 100}%;
+        background: ${colors[Math.floor(Math.random() * colors.length)]};
+        width: ${4 + Math.random() * 6}px;
+        height: ${4 + Math.random() * 6}px;
+        border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+        animation-delay: ${Math.random() * 0.8}s;
+        animation-duration: ${1.5 + Math.random() * 1.5}s;
+      `;
+      wrap.appendChild(c);
+    }
+    const pin = Math.floor(1000 + Math.random() * 9000);
+    const pinEl = document.getElementById('pinVal');
+    if (pinEl) pinEl.textContent = pin.toString().split('').join(' ');
+    updatePaymentScreen();
+  }
+
+  // Init
+  updateOptionsScreen();
+</script>
+</body>
+</html>
